@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scenario Simulator v2</title>
+<style>
+  :root { --bg:#0f1117; --panel:#1a1d27; --ink:#e7e9ee; --mut:#9aa1b1; --acc:#7c9cff; --good:#4caf50; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 -apple-system,Segoe UI,Roboto,sans-serif; }
+  header { padding:18px 24px; border-bottom:1px solid #262a37; }
+  header h1 { margin:0; font-size:18px; }
+  header p { margin:4px 0 0; color:var(--mut); font-size:13px; }
+  main { max-width:900px; margin:0 auto; padding:24px; }
+  .row { display:flex; gap:12px; flex-wrap:wrap; align-items:end; }
+  .panel { background:var(--panel); border:1px solid #262a37; border-radius:10px; padding:16px; margin-bottom:16px; }
+  label { display:block; font-size:12px; color:var(--mut); margin-bottom:4px; }
+  input, select, button, textarea { font:inherit; border-radius:8px; border:1px solid #333849; background:#12141c; color:var(--ink); padding:9px 11px; }
+  button { background:var(--acc); color:#0b0d13; border:none; font-weight:600; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  button.ghost { background:transparent; color:var(--acc); border:1px solid var(--acc); }
+  .hint { color:var(--mut); font-size:12px; }
+  #card b { color:var(--acc); }
+  #log { display:flex; flex-direction:column; gap:10px; margin:12px 0; }
+  .msg { padding:10px 12px; border-radius:10px; max-width:80%; white-space:pre-wrap; }
+  .ce { align-self:flex-end; background:#26314d; }
+  .cust { align-self:flex-start; background:#242836; }
+  .who { font-size:11px; color:var(--mut); margin-bottom:2px; }
+  .score { display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid #262a37; }
+  .score .n { font-weight:700; color:var(--acc); }
+  .pill { display:inline-block; padding:2px 8px; border-radius:99px; font-size:12px; }
+  .pill.yes { background:#173d24; color:#7ee29a; }
+  .pill.no  { background:#3d1a1a; color:#ffab9c; }
+  .ev { color:var(--mut); font-size:13px; }
+  h3 { margin:0 0 10px; }
+  .muted { color:var(--mut); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Scenario Simulator v2 · CE Practice &amp; Grading Loop</h1>
+  <p>Claude (Vertex AI) persona agent + rubric-based coach · scores persisted to BigQuery</p>
+</header>
+<main>
+  <div class="panel" id="setup">
+    <h3>1 · Start a scenario</h3>
+    <div class="row">
+      <div><label>Your name</label><input id="ce_name" value="isaac" size="14"></div>
+      <div><label>Personality</label>
+        <select id="personality">
+          <option value="">random</option>
+          <option>impatient</option><option>dissatisfied</option><option>angry</option>
+          <option>frugal</option><option>clueless</option><option>defective object</option>
+          <option>feature request</option>
+        </select>
+      </div>
+      <div><label>Product area</label>
+        <select id="product_area">
+          <option value="">random</option>
+          <option>Compute</option><option>Storage</option><option>Database</option>
+          <option>Networking</option><option>Big Data</option><option>Machine Learning</option>
+        </select>
+      </div>
+      <button id="startBtn" onclick="startSession()">New session</button>
+    </div>
+    <div id="card" class="hint" style="margin-top:12px"></div>
+  </div>
+
+  <div class="panel" id="chatPanel" style="display:none">
+    <h3>2 · Role-play the conversation</h3>
+    <p class="hint">You're the CE. Uncover the customer's real concern through discovery. The hidden objective is concealed from you until you grade.</p>
+    <div id="log"></div>
+    <div class="row">
+      <textarea id="msg" rows="2" style="flex:1" placeholder="Type your reply as the CE…" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();send();}"></textarea>
+      <button id="sendBtn" onclick="send()">Send</button>
+    </div>
+    <p style="margin-top:12px"><button class="ghost" onclick="grade()">3 · End &amp; grade this conversation →</button></p>
+  </div>
+
+  <div class="panel" id="scorePanel" style="display:none">
+    <h3>Scorecard</h3>
+    <div id="scores"></div>
+    <div id="summary" style="margin-top:14px"></div>
+  </div>
+</main>
+
+<script>
+let sessionId = null;
+
+async function post(path, body) {
+  const r = await fetch(path, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+  if (!r.ok) throw new Error((await r.json()).detail || r.statusText);
+  return r.json();
+}
+
+async function startSession() {
+  const btn = document.getElementById('startBtn');
+  btn.disabled = true; btn.textContent = 'Generating…';
+  try {
+    const data = await post('/session/new', {
+      ce_name: val('ce_name'),
+      personality: val('personality') || null,
+      product_area: val('product_area') || null,
+    });
+    sessionId = data.session_id;
+    const p = data.persona;
+    document.getElementById('card').innerHTML =
+      `<b>${p.customer_name}</b> · ${p.role} at ${p.company} — <i>${p.personality}, ${p.product_area}</i><br>` +
+      `<span class="muted">${p.company_context}</span><br>` +
+      `<b>Opening complaint:</b> ${p.surface_complaint}`;
+    document.getElementById('log').innerHTML = '';
+    document.getElementById('chatPanel').style.display = 'block';
+    document.getElementById('scorePanel').style.display = 'none';
+  } catch(e) { alert(e.message); }
+  btn.disabled = false; btn.textContent = 'New session';
+}
+
+function val(id){ return document.getElementById(id).value.trim(); }
+
+function bubble(who, text, cls){
+  const d = document.createElement('div');
+  d.className = 'msg ' + cls;
+  d.innerHTML = `<div class="who">${who}</div>${escapeHtml(text)}`;
+  document.getElementById('log').appendChild(d);
+  d.scrollIntoView({behavior:'smooth', block:'end'});
+}
+function escapeHtml(s){ return s.replace(/[&<>]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+
+async function send() {
+  const m = val('msg'); if (!m || !sessionId) return;
+  document.getElementById('msg').value = '';
+  bubble('You (CE)', m, 'ce');
+  const btn = document.getElementById('sendBtn'); btn.disabled = true;
+  try {
+    const data = await post('/chat', {session_id: sessionId, message: m});
+    bubble('Customer', data.reply, 'cust');
+  } catch(e){ alert(e.message); }
+  btn.disabled = false;
+}
+
+async function grade() {
+  if (!sessionId) return;
+  const el = document.getElementById('scores');
+  document.getElementById('scorePanel').style.display = 'block';
+  el.innerHTML = '<span class="muted">Coach is grading…</span>';
+  document.getElementById('summary').innerHTML = '';
+  try {
+    const s = await post('/grade', {session_id: sessionId});
+    el.innerHTML = s.scores.map(x =>
+      `<div class="score"><div><b>${x.dimension}</b><div class="ev">${escapeHtml(x.evidence||'')}</div></div><div class="n">${x.score}/5</div></div>`
+    ).join('');
+    const pill = s.hidden_objective_uncovered
+      ? '<span class="pill yes">hidden objective uncovered ✓</span>'
+      : '<span class="pill no">hidden objective missed ✗</span>';
+    document.getElementById('summary').innerHTML =
+      `${pill}<p><b>Strength:</b> ${escapeHtml(s.top_strength||'')}</p>` +
+      `<p><b>Growth area:</b> ${escapeHtml(s.top_growth_area||'')}</p>` +
+      `<p><b>Coaching:</b> ${escapeHtml(s.coaching_summary||'')}</p>` +
+      `<p class="muted"><b>The hidden objective(s) were:</b> ${(s.revealed_hidden_objectives||[]).map(escapeHtml).join('; ')}</p>`;
+  } catch(e){ el.innerHTML = '<span class="muted">'+e.message+'</span>'; }
+}
+</script>
+</body>
+</html>

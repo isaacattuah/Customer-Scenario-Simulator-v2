@@ -1,0 +1,6 @@
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+anthropic[vertex]==0.109.1
+google-cloud-bigquery==3.27.0
+pyyaml==6.0.2
+pydantic==2.10.4

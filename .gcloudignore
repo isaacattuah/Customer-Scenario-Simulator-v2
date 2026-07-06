@@ -1,0 +1,15 @@
+# Keep the Cloud Build upload small. The image needs app/ (incl. app/prompts/*.md
+# and app/rubric.yaml) + requirements.txt + Dockerfile. Exclude everything else.
+.git/
+.gitignore
+.venv/
+venv/
+__pycache__/
+*.pyc
+.env
+.pytest_cache/
+docs/
+evals/
+README.md
+WRITEUP.md
+.DS_Store

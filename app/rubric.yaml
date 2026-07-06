@@ -1,0 +1,67 @@
+# rubric.yaml — CE competency rubric (source of truth for the coach agent)
+# Scores: 1 (poor) – 5 (exemplary). Judge must cite turn numbers as evidence.
+
+meta:
+  version: "1.0"
+  scale: {min: 1, max: 5}
+  output_schema:
+    scores:            # one entry per dimension below
+      - dimension: string
+        score: integer
+        evidence: string          # short paraphrase + turn reference, e.g. "turn 4"
+    hidden_objective_uncovered: boolean
+    top_strength: string
+    top_growth_area: string
+    coaching_summary: string      # 3-4 sentences, specific and actionable
+
+dimensions:
+  - id: discovery
+    name: Discovery & Questioning
+    description: >
+      Asks open-ended questions to uncover the real business problem behind the
+      surface complaint. Probes for context (scale, timeline, budget, stakeholders)
+      before proposing solutions.
+    anchors:
+      1: Jumps straight to a solution; asks no questions.
+      3: Asks some clarifying questions but stays on the surface complaint.
+      5: Uncovers the hidden objective through deliberate, open-ended discovery.
+
+  - id: technical_accuracy
+    name: Technical Accuracy
+    description: >
+      GCP guidance is correct, current, and appropriately scoped. No invented
+      features or wrong product fits.
+    anchors:
+      1: Materially wrong or invented product claims.
+      3: Broadly correct but generic; misses a better-fit service.
+      5: Correct, specific, and picks the right service with sound reasoning.
+
+  - id: empathy
+    name: Empathy & Tone Management
+    description: >
+      Acknowledges the customer's emotional state (anger, frustration, urgency)
+      before problem-solving. De-escalates; never mirrors hostility.
+    anchors:
+      1: Ignores or escalates emotion; robotic or defensive.
+      3: Polite but doesn't explicitly acknowledge the customer's state.
+      5: Names the frustration, de-escalates, then pivots to solving.
+
+  - id: objection_handling
+    name: Objection Handling
+    description: >
+      Addresses pushback (cost, complexity, competitor comparison) with evidence
+      and trade-off framing rather than dismissal.
+    anchors:
+      1: Dismisses or dodges objections.
+      3: Answers objections but with generic assurances.
+      5: Reframes objections with concrete trade-offs, numbers, or next steps.
+
+  - id: next_steps
+    name: Clarity of Next Steps
+    description: >
+      Conversation ends with concrete, owned next steps (POC, follow-up, docs,
+      sizing exercise) rather than trailing off.
+    anchors:
+      1: No next steps; conversation just ends.
+      3: Vague follow-up ("I'll send some info").
+      5: Specific, time-bound, mutually agreed next steps.
